@@ -4,7 +4,7 @@ import {studioDevnet} from "@/chains/studioDevnet";
 import {testnetAsimov} from "@/chains/testnetAsimov";
 import {testnetBradbury} from "@/chains/testnetBradbury";
 import {testnetClarke} from "@/chains/testnetClarke";
-import {GenLayerClient, GenLayerChain} from "@/types";
+import {ChainSwitcher} from "@/types";
 import {Network} from "@/types/network";
 import {SnapSource} from "@/types/snapSource";
 import {snapID} from "@/config/snapID";
@@ -19,7 +19,7 @@ const networks = {
 };
 
 export const connect = async (
-  client: GenLayerClient<GenLayerChain>,
+  client: ChainSwitcher,
   network: Network = "studionet",
   snapSource: SnapSource = "npm",
 ): Promise<void> => {
