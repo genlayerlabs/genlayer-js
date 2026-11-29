@@ -11,6 +11,8 @@ import {
   DeveloperNft,
   GenLayerChain,
   GenLayerClient,
+  ClientRequester,
+  ContractWriter,
   CalldataEncodable,
   Address,
   TransactionHash,
@@ -1596,7 +1598,7 @@ const extractStudioFeePolicy = (config: unknown): FeePolicyQuote => {
 };
 
 const readCurrentFeePolicy = async (
-  client: GenLayerClient<GenLayerChain>,
+  client: ClientRequester,
   publicClient: PublicClient,
 ): Promise<FeePolicyQuote> => {
   if (client.chain.isStudio) {
@@ -2200,7 +2202,7 @@ const _encodeAddTransactionData = ({
   userValue = 0n,
   transactionFees,
 }: {
-  client: GenLayerClient<GenLayerChain>;
+  client: ClientRequester;
   senderAccount?: Account;
   recipient?: `0x${string}`;
   data?: `0x${string}`;
@@ -2357,7 +2359,7 @@ const _readLifecycleIdentity = async ({
   blockNumber,
   blockTimestamp,
 }: {
-  client: GenLayerClient<GenLayerChain>;
+  client: ContractWriter;
   publicClient: PublicClient;
   txId: `0x${string}`;
   blockNumber?: bigint;
@@ -2432,7 +2434,7 @@ const _readAppealContext = async ({
   txId,
   includeQuote = true,
 }: {
-  client: GenLayerClient<GenLayerChain>;
+  client: ContractWriter;
   publicClient: PublicClient;
   txId: `0x${string}`;
   includeQuote?: boolean;
@@ -2523,7 +2525,7 @@ const _waitForSentEnvelope = async ({
   operationName,
   revertDetails,
 }: {
-  client: GenLayerClient<GenLayerChain>;
+  client: ContractWriter;
   publicClient: PublicClient;
   evmHash: `0x${string}`;
   operationName: string;
@@ -2705,7 +2707,7 @@ const _sendConsensusCall = async ({
  * NewTransaction (immediately activated) or CreatedTransaction (queued) events.
  */
 const extractTxIdFromLogs = (
-  client: GenLayerClient<GenLayerChain>,
+  client: ClientRequester,
   logs: any[],
 ): `0x${string}` | null => {
   const newTxEvents = parseEventLogs({
