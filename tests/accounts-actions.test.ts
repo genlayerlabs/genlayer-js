@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from "vitest";
 import {parseEther} from "viem";
-import {accountActions} from "../src/accounts/actions";
+import {accountActions, toFundAmountParam} from "../src/accounts/actions";
+import {localnet} from "../src/chains";
 
 // Minimal publicClient stub for the getCurrentNonce tests, which never touch it.
 // accountActions now requires a publicClient (mandated by the transfer factory
@@ -176,4 +177,80 @@ describe("accountActions.transfer", () => {
       /requires a local-key account/,
     );
   });
+});
+
+describe("accountActions.fundAccount", () => {
+  const address = "0x0000000000000000000000000000000000000001";
+
+  function makeLocalnetClient() {
+    const request = vi.fn().mockResolvedValue("0xhash");
+    return {client: {request, account: undefined, chain: {id: localnet.id}} as any, request};
+  }
+
+  it("sends 1,000 GEN as a decimal string instead of the JSON number 1e+21", async () => {
+    const {client, request} = makeLocalnetClient();
+    const actions = accountActions(client, noopPublicClient);
+
+    // JSON.stringify(1e21) is "1e+21", which the node rejects.
+    expect(JSON.stringify(1e21)).toBe("1e+21");
+
+    await actions.fundAccount({address, amount: 1e21});
+
+    expect(request).toHaveBeenCalledWith({
+      method: "sim_fundAccount",
+      params: [address, "1000000000000000000000"],
+    });
+    expect(JSON.stringify(request.mock.calls[0][0].params)).not.toContain("e+");
+  });
+
+  it("accepts bigint amounts", async () => {
+    const {client, request} = makeLocalnetClient();
+    const actions = accountActions(client, noopPublicClient);
+
+    await actions.fundAccount({address, amount: parseEther("123456.789")});
+
+    expect(request).toHaveBeenCalledWith({
+      method: "sim_fundAccount",
+      params: [address, "123456789000000000000000"],
+    });
+  });
+
+  it("rejects an invalid amount before making a request", async () => {
+    const {client, request} = makeLocalnetClient();
+    const actions = accountActions(client, noopPublicClient);
+
+    await expect(actions.fundAccount({address, amount: 1.5})).rejects.toThrow(/Invalid fund amount/);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("still refuses chains other than localnet", async () => {
+    const {client, request} = makeClient();
+    const actions = accountActions(client, noopPublicClient);
+
+    await expect(actions.fundAccount({address, amount: 1n})).rejects.toThrow(/localnet/);
+    expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("toFundAmountParam", () => {
+  it.each([
+    [0, "0"],
+    [25, "25"],
+    [1e20, "100000000000000000000"],
+    [1e21, "1000000000000000000000"],
+    [10n ** 21n, "1000000000000000000000"],
+    ["1000000000000000000000", "1000000000000000000000"],
+    [" 42 ", "42"],
+    ["0x3635c9adc5dea00000", "1000000000000000000000"],
+    ["0X10", "16"],
+  ])("normalizes %s to %s", (amount, expected) => {
+    expect(toFundAmountParam(amount)).toBe(expected);
+  });
+
+  it.each([1.5, NaN, Infinity, -1, -1n, "-5", "1e21", "1.0", "", "0x", "abc", null, undefined, true])(
+    "rejects %s",
+    amount => {
+      expect(() => toFundAmountParam(amount as any)).toThrow(/Invalid fund amount/);
+    },
+  );
 });
