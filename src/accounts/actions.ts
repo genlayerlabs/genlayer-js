@@ -2,12 +2,21 @@ import {Address as ViemAddress, PublicClient, TransactionReceipt} from "viem";
 import {GenLayerClient, TransactionHash, GenLayerChain, Address, FundAmount} from "../types";
 import {localnet} from "../chains";
 
+// JSON.stringify switches to exponent notation at 1e21.
+const JSON_EXPONENT_THRESHOLD = 10n ** 21n;
+
 /**
- * Normalizes a funding amount in wei to the decimal string sent over JSON-RPC.
+ * Normalizes a funding amount in wei to the value sent over JSON-RPC.
  * Accepts a non-negative integer as a bigint, a number, or a decimal or
  * 0x-prefixed hex string.
+ *
+ * The result is a JSON number whenever that number carries the amount
+ * exactly, which every Studio version accepts. Otherwise it is a decimal
+ * string: from 1e21 upwards JavaScript serializes numbers in exponent
+ * notation, and most larger integers are not representable as a number at
+ * all. String amounts need a Studio release that parses them.
  */
-export function toFundAmountParam(amount: FundAmount): string {
+export function toFundAmountParam(amount: FundAmount): number | string {
   let wei: bigint;
   if (typeof amount === "bigint") {
     wei = amount;
@@ -26,6 +35,9 @@ export function toFundAmountParam(amount: FundAmount): string {
   if (wei < 0n) {
     throw new Error(`Invalid fund amount ${wei}: must not be negative`);
   }
+  if (wei < JSON_EXPONENT_THRESHOLD && BigInt(Number(wei)) === wei) {
+    return Number(wei);
+  }
   return wei.toString();
 }
 
@@ -34,11 +46,12 @@ export function accountActions(client: GenLayerClient<GenLayerChain>, publicClie
     /**
      * Credits `amount` wei to `address` on a local Studio node.
      *
-     * The amount is sent as a decimal string. A JSON number cannot carry it:
+     * Amounts a JSON number cannot carry exactly are sent as a decimal string:
      * from 1e21 wei (1,000 GEN) upwards JavaScript serializes numbers in
-     * exponent notation (`1e+21`), which the node rejects. Prefer a `bigint`
-     * (e.g. `parseEther("1000")`); a `number` is converted exactly as held,
-     * so one computed in floating point may already be imprecise.
+     * exponent notation (`1e+21`), which the node rejects. Those need a Studio
+     * release that parses string amounts. Prefer a `bigint` (e.g.
+     * `parseEther("1000")`); a `number` is converted exactly as held, so one
+     * computed in floating point may already be imprecise.
      */
     fundAccount: async ({
       address,

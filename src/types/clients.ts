@@ -31,7 +31,7 @@ import {StakingActions} from "./staking";
 import {VestingActions} from "./vesting";
 
 export type GenLayerMethod =
-  | {method: "sim_fundAccount"; params: [address: Address, amount: string]}
+  | {method: "sim_fundAccount"; params: [address: Address, amount: number | string]}
   | {method: "eth_getTransactionByHash"; params: [hash: TransactionHash]}
   | {method: "eth_call"; params: [requestParams: any, blockNumberOrHash: string]}
   | {method: "eth_sendRawTransaction"; params: [signedTransaction: string]}
