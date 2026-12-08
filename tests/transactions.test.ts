@@ -1157,3 +1157,36 @@ describe("getTransactionQueuePosition", () => {
     expect(readContract).not.toHaveBeenCalledWith(expect.objectContaining({functionName: "getAddressNonZero"}));
   });
 });
+
+describe("transactionActions estimateTransactionGas", () => {
+  const SENDER = "0x1111111111111111111111111111111111111111" as const;
+  const TARGET = "0x2222222222222222222222222222222222222222" as const;
+
+  const setup = () => {
+    const request = vi.fn().mockResolvedValue("0x5208");
+    const client = {account: {address: SENDER}, request};
+    const actions = transactionActions(client as any, {} as any);
+    return {actions, request};
+  };
+
+  it("sends gasPrice to eth_estimateGas when provided", async () => {
+    const {actions, request} = setup();
+
+    await expect(
+      actions.estimateTransactionGas({to: TARGET, data: "0x1234", gasPrice: 10_000_000n}),
+    ).resolves.toBe(21_000n);
+
+    expect(request).toHaveBeenCalledWith({
+      method: "eth_estimateGas",
+      params: [{from: SENDER, to: TARGET, data: "0x1234", value: "0x0", gasPrice: "0x989680"}],
+    });
+  });
+
+  it("omits gasPrice from eth_estimateGas when not provided", async () => {
+    const {actions, request} = setup();
+
+    await actions.estimateTransactionGas({to: TARGET});
+
+    expect(request.mock.calls[0][0].params[0]).not.toHaveProperty("gasPrice");
+  });
+});

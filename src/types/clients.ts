@@ -134,6 +134,8 @@ export type GenLayerClient<TGenLayerChain extends GenLayerChain> = Omit<
       to: Address;
       data?: `0x${string}`;
       value?: bigint;
+      /** Gas price the transaction will be sent with; see the estimate's `tx.gasprice` */
+      gasPrice?: bigint;
     }) => Promise<bigint>;
     waitForTransactionReceipt: (args: {
       hash: TransactionHash;

@@ -1464,11 +1464,26 @@ const _isExecutionRevert = (error: unknown): boolean => _rpcErrorChain(error).so
  */
 const _estimateGasOrDefault = async (
   client: GenLayerClient<GenLayerChain>,
-  params: {from: Address; to: Address; data: `0x${string}`; value?: bigint},
+  params: {from: Address; to: Address; data: `0x${string}`; value?: bigint; gasPrice?: bigint},
   operationName: string,
 ): Promise<{gas: bigint; fallback: false} | {gas: bigint; fallback: true; estimationError: string}> => {
+  // Transactions are sent with eth_gasPrice, so estimate at that price: without it
+  // eth_estimateGas runs at gas price 0 and cannot see checks on tx.gasprice
+  // (e.g. the consensus receipt fee ceiling), which would then revert on-chain.
+  let gasPrice = params.gasPrice;
+  if (gasPrice === undefined) {
+    try {
+      const gasPriceResult = await client.request({method: "eth_gasPrice"});
+      if (typeof gasPriceResult === "string") gasPrice = BigInt(gasPriceResult);
+    } catch {
+      // Best-effort: estimate without a gas price, as before.
+    }
+  }
   try {
-    return {gas: await client.estimateTransactionGas(params), fallback: false};
+    return {
+      gas: await client.estimateTransactionGas(gasPrice === undefined ? params : {...params, gasPrice}),
+      fallback: false,
+    };
   } catch (err) {
     if (!client.chain.isStudio && _isExecutionRevert(err)) {
       throw new Error(`${operationName} would revert: ${_describeRpcError(err)}`, {cause: err});
