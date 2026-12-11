@@ -427,6 +427,8 @@ Available networks: `"localnet"`, `"studionet"`, `"studioDevnet"`, `"testnetAsim
 
 > **Note:** If the wallet is on the wrong chain when you call `writeContract`, the SDK will throw a clear error telling you which chain the wallet is on vs. which chain the client expects. Call `client.connect()` to resolve this.
 
+> **Testnet Clarke RPCs:** the `testnetClarke` preset uses two endpoints. `eth_*` calls and transaction broadcasts go to the chain RPC (`rpcUrls.default`, `https://rpc.testnet-chain.genlayer.com`); `gen_*` methods such as contract reads go to the GenLayer node (`rpcUrls.genlayerNode`, `https://rpc.clarke.genlayer.com`). Passing `endpoint` to `createClient` sends every method to that one URL.
+
 ### Staking Operations
 
 The SDK provides staking functionality for validators and delegators on testnet-bradbury (and testnet-asimov).

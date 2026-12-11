@@ -53,7 +53,10 @@ describe("Clarke chain preset", () => {
     expect(testnetClarke).toMatchObject({
       id: 4221,
       isStudio: false,
-      rpcUrls: {default: {http: ["https://rpc.testnet-chain.genlayer.com"]}},
+      rpcUrls: {
+        default: {http: ["https://rpc.testnet-chain.genlayer.com"]},
+        genlayerNode: {http: ["https://rpc.clarke.genlayer.com"]},
+      },
       blockExplorers: {default: {url: "https://scan.testnet-chain.genlayer.com"}},
     });
     expect(testnetClarke.consensusMainContract?.address).toBe("0xa44222E0beDaB12329557499ae6E555b1c9D02ee");
