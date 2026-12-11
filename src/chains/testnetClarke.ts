@@ -15,6 +15,9 @@ import {
 // through to the chain. The chain RPC (rpc.testnet-chain.genlayer.com) cannot
 // be used here because it does not serve gen_* methods.
 const TESTNET_JSON_RPC_URL = "https://rpc.clarke.genlayer.com";
+// The node does not accept eth_sendRawTransaction yet. Until it passes writes
+// through, a broadcast it refuses as an unknown method goes to the chain RPC.
+const BROADCAST_FALLBACK_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com";
 const EXPLORER_URL = "https://scan.testnet-chain.genlayer.com";
 
 export const testnetClarke: GenLayerChain = defineChain({
@@ -38,6 +41,7 @@ export const testnetClarke: GenLayerChain = defineChain({
     },
   },
   testnet: true,
+  broadcastFallbackRpcUrl: BROADCAST_FALLBACK_JSON_RPC_URL,
   consensusMainContract: {
     ...CONSENSUS_MAIN_CONTRACT,
     address: "0xa44222E0beDaB12329557499ae6E555b1c9D02ee" as Address,

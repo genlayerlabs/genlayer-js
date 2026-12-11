@@ -58,6 +58,8 @@ describe("Clarke chain preset", () => {
     });
     // One RPC only: the GenLayer node serves gen_* and passes eth_* through.
     expect(testnetClarke.rpcUrls).toEqual({default: {http: ["https://rpc.clarke.genlayer.com"]}});
+    expect(testnetClarke.broadcastFallbackRpcUrl).toBe("https://rpc.testnet-chain.genlayer.com");
+    expect(testnetBradbury.broadcastFallbackRpcUrl).toBeUndefined();
     expect(testnetClarke.consensusMainContract?.address).toBe("0xa44222E0beDaB12329557499ae6E555b1c9D02ee");
     expect(testnetClarke.consensusDataContract?.address).toBe("0x16Ef1E1EF400A7fE0e572445974b95DA17370de9");
     expect(testnetClarke.stakingContract?.address).toBe("0x711d111510Af2Bb35c3929b709677a1E9f8ffce2");

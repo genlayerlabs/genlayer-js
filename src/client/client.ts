@@ -74,6 +74,33 @@ const assertChainMatch = async (
 const RATE_LIMIT_RETRIES = 3;
 const RETRYABLE_READS = /^(eth_call|eth_get\w+|eth_chainId|eth_blockNumber|eth_gasPrice|eth_estimateGas|net_version)$/;
 
+const METHOD_NOT_FOUND_CODE = -32601;
+const METHOD_UNAVAILABLE_MESSAGE = /method\b.*\b(not found|not supported|not available|not allowed|does not exist)/i;
+
+// True only when the RPC says it does not implement the method, so the request
+// was never processed. Any other answer may mean a transaction was accepted.
+const isMethodUnavailable = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") return false;
+  const {code, message} = error as {code?: unknown; message?: unknown};
+  return Number(code) === METHOD_NOT_FOUND_CODE || (typeof message === "string" && METHOD_UNAVAILABLE_MESSAGE.test(message));
+};
+
+const sameRpcUrl = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+
+const postRpc = (url: string, method: string, params: any[]) =>
+  fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: Date.now(),
+      method,
+      params,
+    }),
+  });
+
 const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerChain) => {
   const isAddress = typeof config.account !== "object";
 
@@ -97,18 +124,7 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
       try {
         let response: Response;
         for (let attempt = 0; ; attempt++) {
-          response = await fetch(chainConfig.rpcUrls.default.http[0], {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              jsonrpc: "2.0",
-              id: Date.now(),
-              method,
-              params,
-            }),
-          });
+          response = await postRpc(chainConfig.rpcUrls.default.http[0], method, params);
           if (response.status !== 429 || attempt >= RATE_LIMIT_RETRIES || !RETRYABLE_READS.test(method)) break;
           const retryAfter = Number(response.headers.get("retry-after"));
           await new Promise(resolve =>
@@ -116,7 +132,17 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
           );
         }
 
-        const data = await response.json();
+        let data = await response.json();
+
+        // The default RPC refused the broadcast as an unknown method, so nothing
+        // was sent: hand the same signed transaction to the fallback, once.
+        if (
+          method === "eth_sendRawTransaction" &&
+          chainConfig.broadcastFallbackRpcUrl &&
+          isMethodUnavailable(data.error)
+        ) {
+          data = await (await postRpc(chainConfig.broadcastFallbackRpcUrl, method, params)).json();
+        }
 
         if (data.error) {
           throw data.error;
@@ -144,8 +170,15 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
 export const createClient = (config: ClientConfig = {chain: localnet}): GenLayerClient<GenLayerChain> => {
   const baseChain = config.chain || localnet;
   // Copy instead of mutating: exported chain presets are shared by every client.
+  // The chain's broadcast fallback belongs to its own default RPC: a caller
+  // who points the client at a different endpoint keeps everything there.
+  const isCustomEndpoint = config.endpoint && !sameRpcUrl(config.endpoint, baseChain.rpcUrls.default.http[0]);
   const chainConfig = config.endpoint
-    ? {...baseChain, rpcUrls: {...baseChain.rpcUrls, default: {...baseChain.rpcUrls.default, http: [config.endpoint]}}}
+    ? {
+        ...baseChain,
+        rpcUrls: {...baseChain.rpcUrls, default: {...baseChain.rpcUrls.default, http: [config.endpoint]}},
+        ...(isCustomEndpoint ? {broadcastFallbackRpcUrl: undefined} : {}),
+      }
     : baseChain;
 
   const customTransport = custom(getCustomTransportConfig(config, chainConfig as GenLayerChain), {retryCount: 0, retryDelay: 0});
