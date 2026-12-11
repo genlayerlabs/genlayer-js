@@ -2,7 +2,13 @@ import {Address, defineChain} from "viem";
 import {GenLayerChain} from "@/types";
 import {STAKING_ABI} from "@/abi/staking";
 
-const TESTNET_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com";
+// The RPC is the Bradbury GenLayer node: it serves gen_* and passes eth_* calls
+// through to the chain. The chain RPC cannot be the default because it does
+// not serve gen_* methods.
+const TESTNET_JSON_RPC_URL = "https://rpc.bradbury.genlayer.com";
+// The node does not accept eth_sendRawTransaction yet. Until it passes writes
+// through, a broadcast it refuses as an unknown method goes to the chain RPC.
+export const BROADCAST_FALLBACK_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com";
 // WebSocket not available on testnet GenLayer RPC nodes
 
 export const STAKING_CONTRACT = {
@@ -5493,6 +5499,7 @@ export const testnetBradbury: GenLayerChain = defineChain({
     },
   },
   testnet: true,
+  broadcastFallbackRpcUrl: BROADCAST_FALLBACK_JSON_RPC_URL,
   consensusMainContract: CONSENSUS_MAIN_CONTRACT,
   consensusDataContract: CONSENSUS_DATA_CONTRACT,
   stakingContract: STAKING_CONTRACT,
