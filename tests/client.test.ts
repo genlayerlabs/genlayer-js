@@ -1,7 +1,6 @@
 // tests/client.test.ts
 import {createClient} from "../src/client/client";
 import {localnet} from "@/chains/localnet";
-import {testnetClarke} from "@/chains/testnetClarke";
 import {Address} from "../src/types/accounts";
 import {createAccount, generatePrivateKey} from "../src/accounts/account";
 import {vi} from "vitest";
@@ -223,42 +222,5 @@ describe("RPC rate limiting", () => {
     const client = createClient({chain: localnet});
     await expect(client.request({method: "eth_sendRawTransaction", params: ["0x01"]})).rejects.toBeDefined();
     expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("GenLayer node RPC routing", () => {
-  const CHAIN_RPC = "https://rpc.testnet-chain.genlayer.com";
-  const NODE_RPC = "https://rpc.clarke.genlayer.com";
-  const requestedUrl = async (config: Parameters<typeof createClient>[0], method: string) => {
-    mockFetch.mockReset();
-    mockFetch.mockImplementation(async () => new Response(JSON.stringify({jsonrpc: "2.0", id: 1, result: "0x0"})));
-    await createClient(config).request({method: method as any, params: [] as any});
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    return mockFetch.mock.calls[0][0];
-  };
-
-  it("sends gen_* methods on Clarke to the GenLayer node", async () => {
-    for (const method of ["gen_call", "gen_getContractSchema", "gen_getContractCode", "gen_getTransactionLifecycle"]) {
-      expect(await requestedUrl({chain: testnetClarke}, method)).toBe(NODE_RPC);
-    }
-  });
-
-  it("keeps eth_* methods on Clarke, including broadcasts, on the chain RPC", async () => {
-    for (const method of ["eth_call", "eth_chainId", "eth_getTransactionCount", "eth_sendRawTransaction"]) {
-      expect(await requestedUrl({chain: testnetClarke}, method)).toBe(CHAIN_RPC);
-    }
-  });
-
-  it("sends every method to an explicit endpoint", async () => {
-    const endpoint = "https://node.example";
-    const client = createClient({chain: testnetClarke, endpoint});
-    expect(client.chain.rpcUrls).toEqual({default: {http: [endpoint]}});
-    expect(await requestedUrl({chain: testnetClarke, endpoint}, "gen_call")).toBe(endpoint);
-    expect(await requestedUrl({chain: testnetClarke, endpoint}, "eth_call")).toBe(endpoint);
-    expect(testnetClarke.rpcUrls.genlayerNode.http).toEqual([NODE_RPC]);
-  });
-
-  it("uses the default RPC for gen_* when a chain names no GenLayer node", async () => {
-    expect(await requestedUrl({chain: localnet}, "gen_call")).toBe(localnet.rpcUrls.default.http[0]);
   });
 });

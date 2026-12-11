@@ -10,12 +10,11 @@ import {
 } from "./testnetBradbury";
 
 // Clarke is a separate deployment of the Bradbury Phase 3 contracts on the same
-// chain, so it shares their ABIs and the chain RPC and explorer
-const TESTNET_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com";
-// The chain RPC only serves eth_*; gen_* methods (contract reads, schemas,
-// transaction lifecycle) are served by the Clarke GenLayer node. The node does
-// not accept eth_sendRawTransaction, so it cannot replace the chain RPC.
-const GENLAYER_NODE_JSON_RPC_URL = "https://rpc.clarke.genlayer.com";
+// chain, so it shares their ABIs and the chain explorer.
+// The RPC is the Clarke GenLayer node: it serves gen_* and passes eth_* calls
+// through to the chain. The chain RPC (rpc.testnet-chain.genlayer.com) cannot
+// be used here because it does not serve gen_* methods.
+const TESTNET_JSON_RPC_URL = "https://rpc.clarke.genlayer.com";
 const EXPLORER_URL = "https://scan.testnet-chain.genlayer.com";
 
 export const testnetClarke: GenLayerChain = defineChain({
@@ -25,9 +24,6 @@ export const testnetClarke: GenLayerChain = defineChain({
   rpcUrls: {
     default: {
       http: [TESTNET_JSON_RPC_URL],
-    },
-    genlayerNode: {
-      http: [GENLAYER_NODE_JSON_RPC_URL],
     },
   },
   nativeCurrency: {

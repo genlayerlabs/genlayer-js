@@ -74,12 +74,6 @@ const assertChainMatch = async (
 const RATE_LIMIT_RETRIES = 3;
 const RETRYABLE_READS = /^(eth_call|eth_get\w+|eth_chainId|eth_blockNumber|eth_gasPrice|eth_estimateGas|net_version)$/;
 
-// A chain whose default RPC is a plain EVM RPC names its GenLayer node under
-// `rpcUrls.genlayerNode`; gen_* methods go there, everything else (eth_* reads,
-// eth_sendRawTransaction) stays on the default RPC.
-const resolveRpcUrl = (chainConfig: GenLayerChain, method: string): string =>
-  (method.startsWith("gen_") && chainConfig.rpcUrls.genlayerNode?.http[0]) || chainConfig.rpcUrls.default.http[0];
-
 const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerChain) => {
   const isAddress = typeof config.account !== "object";
 
@@ -103,7 +97,7 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
       try {
         let response: Response;
         for (let attempt = 0; ; attempt++) {
-          response = await fetch(resolveRpcUrl(chainConfig, method), {
+          response = await fetch(chainConfig.rpcUrls.default.http[0], {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -142,7 +136,7 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
  *
  * @param config - Client configuration options
  * @param config.chain - Chain to connect to (localnet, testnetBradbury, etc.)
- * @param config.endpoint - Custom RPC endpoint URL; receives every method, including gen_*
+ * @param config.endpoint - Custom RPC endpoint URL
  * @param config.account - Account or address for signing transactions
  * @param config.provider - EthereumProvider for wallet integration
  * @returns Configured client with contract, transaction, and staking methods
@@ -150,10 +144,8 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
 export const createClient = (config: ClientConfig = {chain: localnet}): GenLayerClient<GenLayerChain> => {
   const baseChain = config.chain || localnet;
   // Copy instead of mutating: exported chain presets are shared by every client.
-  // An explicit endpoint receives every method, so the preset's node RPC is dropped.
-  const {genlayerNode: _presetNodeRpc, ...presetRpcUrls} = baseChain.rpcUrls as GenLayerChain["rpcUrls"];
   const chainConfig = config.endpoint
-    ? {...baseChain, rpcUrls: {...presetRpcUrls, default: {...baseChain.rpcUrls.default, http: [config.endpoint]}}}
+    ? {...baseChain, rpcUrls: {...baseChain.rpcUrls, default: {...baseChain.rpcUrls.default, http: [config.endpoint]}}}
     : baseChain;
 
   const customTransport = custom(getCustomTransportConfig(config, chainConfig as GenLayerChain), {retryCount: 0, retryDelay: 0});
