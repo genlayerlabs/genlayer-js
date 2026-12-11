@@ -3,6 +3,12 @@ import {Address} from "./accounts";
 
 export type GenLayerChain = Chain & {
   isStudio: boolean;
+  /**
+   * EVM RPC that receives `eth_sendRawTransaction` only when the default RPC
+   * answers that it does not implement that method. No other method and no
+   * other failure is ever sent here.
+   */
+  broadcastFallbackRpcUrl?: string;
   consensusMainContract: {
     address: Address;
     abi: readonly unknown[];

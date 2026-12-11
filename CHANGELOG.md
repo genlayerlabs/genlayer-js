@@ -1,5 +1,12 @@
 
 
+## [2.2.1](https://github.com/genlayerlabs/genlayer-js/compare/v2.2.0...v2.2.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **chains:** use the GenLayer node RPC for testnetBradbury and testnetClarke, with a broadcast fallback ([#272](https://github.com/genlayerlabs/genlayer-js/issues/272)) ([833c3a0](https://github.com/genlayerlabs/genlayer-js/commit/833c3a0b59a73144080f8ed51b807fd8fb25518b)), closes [#236](https://github.com/genlayerlabs/genlayer-js/issues/236)
+
 ## [2.2.0](https://github.com/genlayerlabs/genlayer-js/compare/v2.1.0...v2.2.0) (2026-11-26)
 
 
