@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {studioDevnet, studionet, testnetBradbury, testnetClarke} from "../src/chains";
+import {studioDevnet, studionet, testnetAsimov, testnetBradbury, testnetClarke} from "../src/chains";
 
 describe("Studio chain presets", () => {
   it("exports the dedicated Studio preview deployment", () => {
@@ -36,9 +36,12 @@ describe("Bradbury chain preset", () => {
     expect(testnetBradbury).toMatchObject({
       id: 4221,
       isStudio: false,
-      rpcUrls: {default: {http: ["https://rpc.testnet-chain.genlayer.com"]}},
+      rpcUrls: {default: {http: ["https://rpc.bradbury.genlayer.com"]}},
       blockExplorers: {default: {url: "https://scan.testnet-chain.genlayer.com"}},
     });
+    // One RPC only: the GenLayer node serves gen_* and passes eth_* through.
+    expect(testnetBradbury.rpcUrls).toEqual({default: {http: ["https://rpc.bradbury.genlayer.com"]}});
+    expect(testnetBradbury.broadcastFallbackRpcUrl).toBe("https://rpc.testnet-chain.genlayer.com");
     expect(testnetBradbury.consensusMainContract?.address).toBe("0x0f4F0e05475723790E4a2ed0598370783C300926");
     expect(testnetBradbury.consensusDataContract?.address).toBe("0x2247b85b7ca7fb1Fea990b4aFAB4328D9c597f28");
     expect(testnetBradbury.stakingContract?.address).toBe("0xcE16862EAf10B97A0619BeBb662991fb4a52e346");
@@ -59,7 +62,7 @@ describe("Clarke chain preset", () => {
     // One RPC only: the GenLayer node serves gen_* and passes eth_* through.
     expect(testnetClarke.rpcUrls).toEqual({default: {http: ["https://rpc.clarke.genlayer.com"]}});
     expect(testnetClarke.broadcastFallbackRpcUrl).toBe("https://rpc.testnet-chain.genlayer.com");
-    expect(testnetBradbury.broadcastFallbackRpcUrl).toBeUndefined();
+    expect(testnetAsimov.broadcastFallbackRpcUrl).toBeUndefined();
     expect(testnetClarke.consensusMainContract?.address).toBe("0xa44222E0beDaB12329557499ae6E555b1c9D02ee");
     expect(testnetClarke.consensusDataContract?.address).toBe("0x16Ef1E1EF400A7fE0e572445974b95DA17370de9");
     expect(testnetClarke.stakingContract?.address).toBe("0x711d111510Af2Bb35c3929b709677a1E9f8ffce2");

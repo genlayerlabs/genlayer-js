@@ -2,6 +2,7 @@ import {Address, defineChain} from "viem";
 import {GenLayerChain} from "@/types";
 import {
   APPEALS_CONTRACT,
+  BROADCAST_FALLBACK_JSON_RPC_URL,
   CONSENSUS_DATA_CONTRACT,
   CONSENSUS_MAIN_CONTRACT,
   FEE_MANAGER_CONTRACT,
@@ -15,9 +16,8 @@ import {
 // through to the chain. The chain RPC (rpc.testnet-chain.genlayer.com) cannot
 // be used here because it does not serve gen_* methods.
 const TESTNET_JSON_RPC_URL = "https://rpc.clarke.genlayer.com";
-// The node does not accept eth_sendRawTransaction yet. Until it passes writes
-// through, a broadcast it refuses as an unknown method goes to the chain RPC.
-const BROADCAST_FALLBACK_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com";
+// Like Bradbury's node, it does not accept eth_sendRawTransaction yet, so the
+// shared chain RPC is the broadcast fallback.
 const EXPLORER_URL = "https://scan.testnet-chain.genlayer.com";
 
 export const testnetClarke: GenLayerChain = defineChain({

@@ -1,6 +1,7 @@
 // tests/client.test.ts
 import {createClient} from "../src/client/client";
 import {localnet} from "@/chains/localnet";
+import {testnetBradbury} from "@/chains/testnetBradbury";
 import {testnetClarke} from "@/chains/testnetClarke";
 import {Address} from "../src/types/accounts";
 import {createAccount, generatePrivateKey} from "../src/accounts/account";
@@ -226,8 +227,10 @@ describe("RPC rate limiting", () => {
   });
 });
 
-describe("Broadcast fallback", () => {
-  const NODE_RPC = "https://rpc.clarke.genlayer.com";
+describe.each([
+  {chain: testnetClarke, NODE_RPC: "https://rpc.clarke.genlayer.com"},
+  {chain: testnetBradbury, NODE_RPC: "https://rpc.bradbury.genlayer.com"},
+])("Broadcast fallback on $chain.name", ({chain, NODE_RPC}) => {
   const CHAIN_RPC = "https://rpc.testnet-chain.genlayer.com";
   const RAW_TX = "0x02f86c";
   const TX_HASH = "0x" + "ab".repeat(32);
@@ -247,13 +250,13 @@ describe("Broadcast fallback", () => {
 
   it("sends a broadcast only to the node when the node accepts it", async () => {
     mockFetch.mockResolvedValueOnce(rpcResult(TX_HASH));
-    await expect(broadcast({chain: testnetClarke})).resolves.toBe(TX_HASH);
+    await expect(broadcast({chain})).resolves.toBe(TX_HASH);
     expect(calls().map(c => c.url)).toEqual([NODE_RPC]);
   });
 
   it("retries once on the fallback when the node does not implement the method", async () => {
     mockFetch.mockResolvedValueOnce(methodNotFound()).mockResolvedValueOnce(rpcResult(TX_HASH));
-    await expect(broadcast({chain: testnetClarke})).resolves.toBe(TX_HASH);
+    await expect(broadcast({chain})).resolves.toBe(TX_HASH);
     expect(calls()).toMatchObject([
       {url: NODE_RPC, method: "eth_sendRawTransaction", params: [RAW_TX]},
       {url: CHAIN_RPC, method: "eth_sendRawTransaction", params: [RAW_TX]},
@@ -264,13 +267,13 @@ describe("Broadcast fallback", () => {
     mockFetch
       .mockResolvedValueOnce(rpcError(-32000, "method not allowed on this host"))
       .mockResolvedValueOnce(rpcResult(TX_HASH));
-    await expect(broadcast({chain: testnetClarke})).resolves.toBe(TX_HASH);
+    await expect(broadcast({chain})).resolves.toBe(TX_HASH);
     expect(calls().map(c => c.url)).toEqual([NODE_RPC, CHAIN_RPC]);
   });
 
   it("returns the fallback's error without a further attempt", async () => {
     mockFetch.mockResolvedValueOnce(methodNotFound()).mockResolvedValueOnce(rpcError(-32000, "nonce too low"));
-    await expect(broadcast({chain: testnetClarke})).rejects.toMatchObject({message: expect.stringContaining("nonce too low")});
+    await expect(broadcast({chain})).rejects.toMatchObject({message: expect.stringContaining("nonce too low")});
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
@@ -282,18 +285,18 @@ describe("Broadcast fallback", () => {
     [-32603, "sender account does not exist"],
   ])("never retries elsewhere on error %i %s", async (code, message) => {
     mockFetch.mockResolvedValueOnce(rpcError(code, message));
-    await expect(broadcast({chain: testnetClarke})).rejects.toBeDefined();
+    await expect(broadcast({chain})).rejects.toBeDefined();
     expect(calls().map(c => c.url)).toEqual([NODE_RPC]);
   });
 
   it("never retries elsewhere on a network failure or a rate limit", async () => {
     mockFetch.mockRejectedValueOnce(new TypeError("fetch failed"));
-    await expect(broadcast({chain: testnetClarke})).rejects.toBeDefined();
+    await expect(broadcast({chain})).rejects.toBeDefined();
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
     mockFetch.mockReset();
     mockFetch.mockResolvedValueOnce(new Response("", {status: 429}));
-    await expect(broadcast({chain: testnetClarke})).rejects.toBeDefined();
+    await expect(broadcast({chain})).rejects.toBeDefined();
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
@@ -302,7 +305,7 @@ describe("Broadcast fallback", () => {
       mockFetch.mockReset();
       mockFetch.mockResolvedValueOnce(rpcError(-32601, `method not found: ${method}`));
       await expect(
-        createClient({chain: testnetClarke}).request({method: method as any, params: [] as any}),
+        createClient({chain}).request({method: method as any, params: [] as any}),
       ).rejects.toBeDefined();
       expect(calls().map(c => c.url)).toEqual([NODE_RPC]);
     }
@@ -312,7 +315,7 @@ describe("Broadcast fallback", () => {
     for (const endpoint of [NODE_RPC, `${NODE_RPC}/`]) {
       mockFetch.mockReset();
       mockFetch.mockResolvedValueOnce(methodNotFound()).mockResolvedValueOnce(rpcResult(TX_HASH));
-      await expect(broadcast({chain: testnetClarke, endpoint})).resolves.toBe(TX_HASH);
+      await expect(broadcast({chain, endpoint})).resolves.toBe(TX_HASH);
       expect(calls().map(c => c.url)).toEqual([endpoint, CHAIN_RPC]);
     }
   });
@@ -320,11 +323,11 @@ describe("Broadcast fallback", () => {
   it("keeps everything on a custom endpoint", async () => {
     const endpoint = "https://my-node.example";
     mockFetch.mockResolvedValueOnce(methodNotFound());
-    const client = createClient({chain: testnetClarke, endpoint});
+    const client = createClient({chain, endpoint});
     expect(client.chain.broadcastFallbackRpcUrl).toBeUndefined();
     await expect(client.request({method: "eth_sendRawTransaction", params: [RAW_TX]})).rejects.toBeDefined();
     expect(calls().map(c => c.url)).toEqual([endpoint]);
-    expect(testnetClarke.broadcastFallbackRpcUrl).toBe(CHAIN_RPC);
+    expect(chain.broadcastFallbackRpcUrl).toBe(CHAIN_RPC);
   });
 
   it("leaves a chain without a fallback unchanged", async () => {
