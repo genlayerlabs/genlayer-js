@@ -1,17 +1,72 @@
 import {Address as ViemAddress, PublicClient, TransactionReceipt} from "viem";
-import {GenLayerClient, TransactionHash, GenLayerChain, Address} from "../types";
+import {GenLayerClient, TransactionHash, GenLayerChain, Address, FundAmount} from "../types";
 import {localnet} from "../chains";
+
+// JSON.stringify switches to exponent notation at 1e21.
+const JSON_EXPONENT_THRESHOLD = 10n ** 21n;
+
+/**
+ * Normalizes a funding amount in wei to the value sent over JSON-RPC.
+ * Accepts a non-negative integer as a bigint, a number, or a decimal or
+ * 0x-prefixed hex string.
+ *
+ * The result is a JSON number whenever that number carries the amount
+ * exactly, which every Studio version accepts. Otherwise it is a decimal
+ * string: from 1e21 upwards JavaScript serializes numbers in exponent
+ * notation, and most larger integers are not representable as a number at
+ * all. String amounts need a Studio release that parses them.
+ */
+export function toFundAmountParam(amount: FundAmount): number | string {
+  let wei: bigint;
+  if (typeof amount === "bigint") {
+    wei = amount;
+  } else if (typeof amount === "number") {
+    if (!Number.isInteger(amount)) {
+      throw new Error(`Invalid fund amount ${amount}: expected an integer number of wei`);
+    }
+    wei = BigInt(amount);
+  } else if (typeof amount === "string" && /^(?:\d+|0[xX][0-9a-fA-F]+)$/.test(amount.trim())) {
+    wei = BigInt(amount.trim());
+  } else {
+    throw new Error(
+      `Invalid fund amount ${JSON.stringify(amount)}: expected an integer number of wei as a bigint, number, or decimal/hex string`,
+    );
+  }
+  if (wei < 0n) {
+    throw new Error(`Invalid fund amount ${wei}: must not be negative`);
+  }
+  if (wei < JSON_EXPONENT_THRESHOLD && BigInt(Number(wei)) === wei) {
+    return Number(wei);
+  }
+  return wei.toString();
+}
 
 export function accountActions(client: GenLayerClient<GenLayerChain>, publicClient: PublicClient) {
   return {
-    fundAccount: async ({address, amount}: {address: Address; amount: number}): Promise<TransactionHash> => {
+    /**
+     * Credits `amount` wei to `address` on a local Studio node.
+     *
+     * Amounts a JSON number cannot carry exactly are sent as a decimal string:
+     * from 1e21 wei (1,000 GEN) upwards JavaScript serializes numbers in
+     * exponent notation (`1e+21`), which the node rejects. Those need a Studio
+     * release that parses string amounts. Prefer a `bigint` (e.g.
+     * `parseEther("1000")`); a `number` is converted exactly as held, so one
+     * computed in floating point may already be imprecise.
+     */
+    fundAccount: async ({
+      address,
+      amount,
+    }: {
+      address: Address;
+      amount: FundAmount;
+    }): Promise<TransactionHash> => {
       if (client.chain?.id !== localnet.id) {
         throw new Error("Client is not connected to the localnet");
       }
 
       return client.request({
         method: "sim_fundAccount",
-        params: [address, amount],
+        params: [address, toFundAmountParam(amount)],
       }) as Promise<TransactionHash>;
     },
     /**
