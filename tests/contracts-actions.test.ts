@@ -747,6 +747,44 @@ describe("contractActions addTransaction ABI compatibility", () => {
     expect(encodedData.slice(0, 10)).toBe(selectorForFees);
   });
 
+  it("estimates gas at the gas price the transaction is sent with", async () => {
+    const {actions, estimateTransactionGas} = setupWriteContractHarness({
+      initialAbi: ADD_TRANSACTION_ABI_V5,
+      requestMock: vi.fn().mockImplementation(async ({method}: {method: string}) => {
+        if (method === "eth_gasPrice") return "0x989680";
+        throw new Error(`Unexpected RPC method: ${method}`);
+      }),
+    });
+
+    await expect(
+      actions.writeContract({
+        address: RECIPIENT_ADDRESS,
+        functionName: "ping",
+        value: 0n,
+      }),
+    ).rejects.toThrow("stop_after_encoding");
+
+    expect(estimateTransactionGas.mock.calls[0][0].gasPrice).toBe(10_000_000n);
+  });
+
+  it("still estimates gas without a gas price when eth_gasPrice is unavailable", async () => {
+    const {actions, estimateTransactionGas} = setupWriteContractHarness({
+      initialAbi: ADD_TRANSACTION_ABI_V5,
+      requestMock: vi.fn().mockRejectedValue(new Error("gas price unavailable")),
+    });
+
+    await expect(
+      actions.writeContract({
+        address: RECIPIENT_ADDRESS,
+        functionName: "ping",
+        value: 0n,
+      }),
+    ).rejects.toThrow("gas price unavailable");
+
+    expect(estimateTransactionGas).toHaveBeenCalledTimes(1);
+    expect(estimateTransactionGas.mock.calls[0][0]).not.toHaveProperty("gasPrice");
+  });
+
   it("uses the train tuple layout even when embedded chain metadata is stale v6", async () => {
     const {actions, estimateTransactionGas} = setupWriteContractHarness({
       initialAbi: ADD_TRANSACTION_ABI_V6,

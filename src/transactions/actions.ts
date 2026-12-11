@@ -652,12 +652,17 @@ export const transactionActions = (client: GenLayerClient<GenLayerChain>, public
 
     return Number(position);
   },
-  /** Estimates gas required for a transaction. */
+  /**
+   * Estimates gas required for a transaction. Pass `gasPrice` when the
+   * transaction will be sent with one: contracts that inspect `tx.gasprice`
+   * (e.g. the consensus receipt fee ceiling) otherwise see 0 during estimation.
+   */
   estimateTransactionGas: async (transactionParams: {
     from?: Address;
     to: Address;
     data?: `0x${string}`;
     value?: bigint;
+    gasPrice?: bigint;
   }): Promise<bigint> => {
     const formattedParams = {
       from: transactionParams.from || client.account?.address,
@@ -666,6 +671,9 @@ export const transactionActions = (client: GenLayerClient<GenLayerChain>, public
       value: transactionParams.value
         ? (`0x${transactionParams.value.toString(16)}` as `0x${string}`)
         : ("0x0" as `0x${string}`),
+      ...(transactionParams.gasPrice !== undefined
+        ? {gasPrice: `0x${transactionParams.gasPrice.toString(16)}` as `0x${string}`}
+        : {}),
     };
 
     const gasHex = (await client.request({
