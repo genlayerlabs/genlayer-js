@@ -1,5 +1,5 @@
 import {expectTypeOf, test} from "vitest";
-import type {GenLayerChain, GenLayerClient} from "@/types";
+import type {GenLayerChain, GenLayerClient, GenLayerMethod} from "@/types";
 import type {accountActions} from "../src/accounts/actions";
 import type {contractActions} from "../src/contracts/actions";
 import type {receiptActions, transactionActions} from "../src/transactions/actions";
@@ -73,4 +73,15 @@ test("request still accepts viem's bundler and paymaster methods", async () => {
   const client = null as unknown as Client;
   const entryPoints = await client.request({method: "eth_supportedEntryPoints"});
   expectTypeOf(entryPoints).toEqualTypeOf<readonly `0x${string}`[]>();
+});
+
+test("request accepts a GenLayerMethod variable", async () => {
+  const client = null as unknown as Client;
+  const forward = (req: GenLayerMethod) => client.request(req);
+  // The loose request shapes GenLayerMethod has always allowed.
+  const call: GenLayerMethod = {method: "eth_call", params: [{}, "latest"]};
+  const raw: GenLayerMethod = {method: "eth_sendRawTransaction", params: ["0x00"]};
+  void forward(call);
+  void forward(raw);
+  void client.request({method: "eth_getTransactionCount", params: ["0x1234567890123456789012345678901234567890", "pending"]});
 });

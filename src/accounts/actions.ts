@@ -1,4 +1,4 @@
-import {Address as ViemAddress, BlockTag, PublicClient, TransactionReceipt} from "viem";
+import {Address as ViemAddress, PublicClient, TransactionReceipt} from "viem";
 import {GenLayerClient, TransactionHash, GenLayerChain, Address} from "../types";
 import {localnet} from "../chains";
 
@@ -37,7 +37,7 @@ export function accountActions(client: AccountActionsClient, publicClient: Publi
       block = "pending",
     }: {
       address: Address;
-      block?: BlockTag | `0x${string}`;
+      block?: string;
     }): Promise<number> => {
       const addressToUse = address || client.account?.address;
 
