@@ -47,3 +47,30 @@ test("the action factories provide every GenLayer-specific member of GenLayerCli
 test("createClient returns a GenLayerClient", () => {
   expectTypeOf<ReturnType<typeof createClient>>().toEqualTypeOf<Client>();
 });
+
+test("request keeps viem's inferred return types for overlapping Ethereum methods", async () => {
+  const client = null as unknown as Client;
+  const sent = await client.request({method: "eth_sendRawTransaction", params: ["0x00"]});
+  expectTypeOf(sent).toEqualTypeOf<`0x${string}`>();
+  void sent.slice(2);
+
+  const count = await client.request({
+    method: "eth_getTransactionCount",
+    params: ["0x1234567890123456789012345678901234567890", "latest"],
+  });
+  expectTypeOf(count).toEqualTypeOf<`0x${string}`>();
+  void BigInt(count);
+
+  const gas = await client.request({
+    method: "eth_estimateGas",
+    params: [{to: "0x1234567890123456789012345678901234567890"}],
+  });
+  expectTypeOf(gas).toEqualTypeOf<`0x${string}`>();
+  void BigInt(gas);
+});
+
+test("request still accepts viem's bundler and paymaster methods", async () => {
+  const client = null as unknown as Client;
+  const entryPoints = await client.request({method: "eth_supportedEntryPoints"});
+  expectTypeOf(entryPoints).toEqualTypeOf<readonly `0x${string}`[]>();
+});

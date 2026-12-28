@@ -1,4 +1,4 @@
-import {Transport, Client, PublicActions, WalletActions, TransactionReceipt, PublicRpcSchema, WalletRpcSchema} from "viem";
+import {Transport, Client, PublicActions, WalletActions, TransactionReceipt, EIP1474Methods} from "viem";
 import {
   GenLayerTransaction,
   TransactionHash,
@@ -34,22 +34,20 @@ import {VestingActions} from "./vesting";
  * RPC schema for the GenLayer-specific methods, in viem's schema form so that
  * `client.request` is typed by viem itself instead of by a hand-written overload.
  * Results stay `unknown`: callers narrow them, as before.
+ *
+ * Ethereum methods that viem already types (eth_call, eth_sendRawTransaction, ...) are
+ * deliberately absent: redefining them here would replace viem's inferred return types.
  */
 export type GenLayerRpcSchema = [
   {Method: "sim_fundAccount"; Parameters: [address: Address, amount: number]; ReturnType: unknown},
-  {Method: "eth_getTransactionByHash"; Parameters: [hash: TransactionHash]; ReturnType: unknown},
   {Method: "gen_getStudioTransactionByHash"; Parameters: [hash: TransactionHash, full?: boolean]; ReturnType: unknown},
   {Method: "gen_getTransactionStatus"; Parameters: [request: {txId: TransactionHash}]; ReturnType: unknown},
-  {Method: "eth_call"; Parameters: [requestParams: any, blockNumberOrHash: string]; ReturnType: unknown},
-  {Method: "eth_sendRawTransaction"; Parameters: [signedTransaction: string]; ReturnType: unknown},
   {Method: "gen_getContractSchema"; Parameters: [address: Address] | [{address: Address}] | [{code: string}]; ReturnType: unknown},
   {Method: "gen_getContractSchemaForCode"; Parameters: [contractCode: string]; ReturnType: unknown},
   {Method: "gen_getContractCode"; Parameters: [address: Address] | [{address: Address}]; ReturnType: unknown},
   {Method: "gen_getTransactionLifecycle"; Parameters: [{txId: TransactionHash; timestamp?: number}]; ReturnType: unknown},
   {Method: "gen_estimateLatestAppealCharge"; Parameters: [{txId: TransactionHash}]; ReturnType: unknown},
   {Method: "sim_getTransactionsForAddress"; Parameters: [address: Address, filter?: "all" | "from" | "to"]; ReturnType: unknown},
-  {Method: "eth_getTransactionCount"; Parameters: [address: Address, block: string]; ReturnType: unknown},
-  {Method: "eth_estimateGas"; Parameters: [transactionParams: any]; ReturnType: unknown},
   {Method: "gen_call"; Parameters: [requestParams: any]; ReturnType: unknown},
   {Method: "sim_call"; Parameters: [requestParams: any]; ReturnType: unknown},
   {Method: "sim_estimateTransactionFees"; Parameters: [requestParams: any]; ReturnType: unknown},
@@ -57,15 +55,21 @@ export type GenLayerRpcSchema = [
   {Method: "sim_getFeeConfig"; Parameters: []; ReturnType: unknown},
 ];
 
-/** The GenLayer-specific JSON-RPC calls, as `{method, params}` request objects. */
-export type GenLayerMethod = GenLayerRpcSchema[number] extends infer S
+/** The GenLayer-specific JSON-RPC calls, plus the Ethereum calls GenLayer sends with its own parameters. */
+export type GenLayerMethod =
+  | (GenLayerRpcSchema[number] extends infer S
   ? S extends {Method: infer M; Parameters: infer P}
     ? {method: M; params: P}
     : never
-  : never;
+  : never)
+  | {method: "eth_getTransactionByHash"; params: [hash: TransactionHash]}
+  | {method: "eth_call"; params: [requestParams: any, blockNumberOrHash: string]}
+  | {method: "eth_sendRawTransaction"; params: [signedTransaction: string]}
+  | {method: "eth_getTransactionCount"; params: [address: Address, block: string]}
+  | {method: "eth_estimateGas"; params: [transactionParams: any]};
 
-/** Every RPC method the client can send: viem's public and wallet ones plus GenLayer's. */
-export type GenLayerClientRpcSchema = [...PublicRpcSchema, ...WalletRpcSchema, ...GenLayerRpcSchema];
+/** Every RPC method the client can send: viem's full default schema plus GenLayer's. */
+export type GenLayerClientRpcSchema = [...EIP1474Methods, ...GenLayerRpcSchema];
 
 /*
   Take all the properties from Client<Transport, TGenLayerChain>
