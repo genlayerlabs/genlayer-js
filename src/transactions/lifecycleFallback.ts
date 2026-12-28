@@ -3,12 +3,18 @@ import {MethodNotFoundRpcError} from "viem";
 import {GenLayerClient} from "../types/clients";
 import {GenLayerChain} from "../types/chains";
 import {
-  GenLayerTransaction,
   TransactionHash,
   TransactionStatus,
   transactionsStatusNameToNumber,
   transactionsStatusNumberToName,
 } from "../types/transactions";
+
+
+/** The members of the client that this module actually uses. */
+type LifecycleClient = Pick<GenLayerClient<GenLayerChain>, "account" | "chain" | "request"> & {
+  /** Either viem's raw transaction or the SDK's: only its status fields are read. */
+  getTransaction: (args: {hash: TransactionHash}) => Promise<object>;
+};
 
 /** JSON-RPC "method not found" as defined by the spec. */
 const METHOD_NOT_FOUND_CODE = -32601;
@@ -68,7 +74,7 @@ const UNSPECIFIED_RESOLUTION_SOURCE_CODE = 0;
  * while `contractActions` hands over the SDK transaction, whose `status` is
  * already the numeric code and whose `statusName` is already normalized.
  */
-const storedStatusName = (transaction: GenLayerTransaction): TransactionStatus | undefined => {
+const storedStatusName = (transaction: {statusName?: unknown; status?: unknown}): TransactionStatus | undefined => {
   const raw: unknown = transaction.statusName ?? transaction.status;
   const byCode = (code: string): TransactionStatus | undefined =>
     Object.prototype.hasOwnProperty.call(transactionsStatusNumberToName, code)
@@ -102,19 +108,19 @@ export const readStudioLifecycleFallback = async ({
   timestamp,
   cause,
 }: {
-  client: GenLayerClient<GenLayerChain>;
+  client: LifecycleClient;
   hash: TransactionHash;
   timestamp?: number;
   cause: unknown;
 }): Promise<StudioLifecycleFallback> => {
-  let transaction: GenLayerTransaction;
+  let transaction: object;
   try {
     transaction = await client.getTransaction({hash});
   } catch {
     throw cause;
   }
 
-  const status = storedStatusName(transaction);
+  const status = storedStatusName(transaction as {statusName?: unknown; status?: unknown});
   if (!status) throw cause;
   const storedStatusCode = Number(transactionsStatusNameToNumber[status]);
 

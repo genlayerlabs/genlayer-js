@@ -46,6 +46,13 @@ import {
   verifyOperatorRegistration,
 } from "./operatorRegistration";
 
+
+/** The members of the client that this module actually uses. */
+type VestingActionsClient = Pick<
+  GenLayerClient<GenLayerChain>,
+  "account" | "chain" | "request"
+>;
+
 type WalletClientWithAccount = Client<Transport, Chain, Account>;
 
 const FALLBACK_GAS = 1000000n;
@@ -104,7 +111,7 @@ function encodeExtraCid(extraCid?: string): `0x${string}` {
 }
 
 export const vestingActions = (
-  client: GenLayerClient<GenLayerChain>,
+  client: VestingActionsClient,
   publicClient: PublicClient,
 ) => {
   const executeWrite = async (options: {

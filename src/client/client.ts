@@ -1,6 +1,7 @@
 import {
   Account,
   createClient as createViemClient,
+  rpcSchema,
   createPublicClient as createPublicViemClient,
   publicActions,
   custom,
@@ -16,7 +17,7 @@ import {receiptActions, transactionActions} from "../transactions/actions";
 import {walletActions as genlayerWalletActions} from "../wallet/actions";
 import {stakingActions} from "../staking/actions";
 import {vestingActions} from "../vesting/actions";
-import {GenLayerClient, GenLayerChain} from "@/types";
+import {GenLayerClient, GenLayerChain, GenLayerClientRpcSchema} from "@/types";
 import {chainActions} from "@/chains/actions";
 import {localnet} from "@/chains";
 
@@ -132,15 +133,6 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
 };
 
 /**
- * The action modules take the complete GenLayerClient, but they are the ones that build it:
- * each stage is a partial client that only becomes a full GenLayerClient once every module is
- * merged. The actions only use the client lazily (inside their methods), so this is the single
- * place where a stage is treated as the final type.
- */
-const asGenLayerClient = (client: object): GenLayerClient<GenLayerChain> =>
-  client as unknown as GenLayerClient<GenLayerChain>;
-
-/**
  * Creates a GenLayer client instance for interacting with the network.
  *
  * @param config - Client configuration options
@@ -165,36 +157,37 @@ export const createClient = (config: ClientConfig = {chain: localnet}): GenLayer
   const baseClient = createViemClient({
     chain: chainConfig,
     transport: customTransport,
+    rpcSchema: rpcSchema<GenLayerClientRpcSchema>(),
     ...(config.account ? {account: config.account} : {}),
   });
 
   const clientWithBasicActions = baseClient
     .extend(publicActions)
     .extend(walletActions)
-    .extend(client => accountActions(asGenLayerClient(client), publicClient));
+    .extend(client => accountActions(client, publicClient));
 
-  const clientWithTransactionActions = asGenLayerClient({
+  const clientWithTransactionActions = {
     ...clientWithBasicActions,
-    ...transactionActions(asGenLayerClient(clientWithBasicActions), publicClient),
-    ...chainActions(asGenLayerClient(clientWithBasicActions)),
-    ...genlayerWalletActions(asGenLayerClient(clientWithBasicActions)),
-  });
+    ...transactionActions(clientWithBasicActions, publicClient),
+    ...chainActions(),
+    ...genlayerWalletActions(clientWithBasicActions),
+  };
 
-  const clientWithAllActions = asGenLayerClient({
+  const clientWithAllActions = {
     ...clientWithTransactionActions,
     ...contractActions(clientWithTransactionActions, publicClient),
-  });
+  };
 
-  const clientWithReceiptActions = asGenLayerClient({
+  const clientWithReceiptActions = {
     ...clientWithAllActions,
     ...receiptActions(clientWithAllActions, publicClient),
-  });
+  };
 
-  const finalClient = asGenLayerClient({
+  const finalClient = {
     ...clientWithReceiptActions,
     ...stakingActions(clientWithReceiptActions, publicClient),
     ...vestingActions(clientWithReceiptActions, publicClient),
-  });
+  };
 
   return finalClient;
 };

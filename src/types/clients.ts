@@ -1,4 +1,4 @@
-import {Transport, Client, PublicActions, WalletActions, TransactionReceipt} from "viem";
+import {Transport, Client, PublicActions, WalletActions, TransactionReceipt, PublicRpcSchema, WalletRpcSchema} from "viem";
 import {
   GenLayerTransaction,
   TransactionHash,
@@ -30,26 +30,42 @@ import {MetaMaskClientResult} from "@/types/metamaskClientResult";
 import {StakingActions} from "./staking";
 import {VestingActions} from "./vesting";
 
-export type GenLayerMethod =
-  | {method: "sim_fundAccount"; params: [address: Address, amount: number]}
-  | {method: "eth_getTransactionByHash"; params: [hash: TransactionHash]}
-  | {method: "gen_getStudioTransactionByHash"; params: [hash: TransactionHash, full?: boolean]}
-  | {method: "gen_getTransactionStatus"; params: [request: {txId: TransactionHash}]}
-  | {method: "eth_call"; params: [requestParams: any, blockNumberOrHash: string]}
-  | {method: "eth_sendRawTransaction"; params: [signedTransaction: string]}
-  | {method: "gen_getContractSchema"; params: [address: Address] | [{address: Address}] | [{code: string}]}
-  | {method: "gen_getContractSchemaForCode"; params: [contractCode: string]}
-  | {method: "gen_getContractCode"; params: [address: Address] | [{address: Address}]}
-  | {method: "gen_getTransactionLifecycle"; params: [{txId: TransactionHash; timestamp?: number}]}
-  | {method: "gen_estimateLatestAppealCharge"; params: [{txId: TransactionHash}]}
-  | {method: "sim_getTransactionsForAddress"; params: [address: Address, filter?: "all" | "from" | "to"]}
-  | {method: "eth_getTransactionCount"; params: [address: Address, block: string]}
-  | {method: "eth_estimateGas"; params: [transactionParams: any]}
-  | {method: "gen_call"; params: [requestParams: any]}
-  | {method: "sim_call"; params: [requestParams: any]}
-  | {method: "sim_estimateTransactionFees"; params: [requestParams: any]}
-  | {method: "sim_cancelTransaction"; params: [hash: TransactionHash, signature?: string, adminKey?: string]}
-  | {method: "sim_getFeeConfig"; params: []};
+/**
+ * RPC schema for the GenLayer-specific methods, in viem's schema form so that
+ * `client.request` is typed by viem itself instead of by a hand-written overload.
+ * Results stay `unknown`: callers narrow them, as before.
+ */
+export type GenLayerRpcSchema = [
+  {Method: "sim_fundAccount"; Parameters: [address: Address, amount: number]; ReturnType: unknown},
+  {Method: "eth_getTransactionByHash"; Parameters: [hash: TransactionHash]; ReturnType: unknown},
+  {Method: "gen_getStudioTransactionByHash"; Parameters: [hash: TransactionHash, full?: boolean]; ReturnType: unknown},
+  {Method: "gen_getTransactionStatus"; Parameters: [request: {txId: TransactionHash}]; ReturnType: unknown},
+  {Method: "eth_call"; Parameters: [requestParams: any, blockNumberOrHash: string]; ReturnType: unknown},
+  {Method: "eth_sendRawTransaction"; Parameters: [signedTransaction: string]; ReturnType: unknown},
+  {Method: "gen_getContractSchema"; Parameters: [address: Address] | [{address: Address}] | [{code: string}]; ReturnType: unknown},
+  {Method: "gen_getContractSchemaForCode"; Parameters: [contractCode: string]; ReturnType: unknown},
+  {Method: "gen_getContractCode"; Parameters: [address: Address] | [{address: Address}]; ReturnType: unknown},
+  {Method: "gen_getTransactionLifecycle"; Parameters: [{txId: TransactionHash; timestamp?: number}]; ReturnType: unknown},
+  {Method: "gen_estimateLatestAppealCharge"; Parameters: [{txId: TransactionHash}]; ReturnType: unknown},
+  {Method: "sim_getTransactionsForAddress"; Parameters: [address: Address, filter?: "all" | "from" | "to"]; ReturnType: unknown},
+  {Method: "eth_getTransactionCount"; Parameters: [address: Address, block: string]; ReturnType: unknown},
+  {Method: "eth_estimateGas"; Parameters: [transactionParams: any]; ReturnType: unknown},
+  {Method: "gen_call"; Parameters: [requestParams: any]; ReturnType: unknown},
+  {Method: "sim_call"; Parameters: [requestParams: any]; ReturnType: unknown},
+  {Method: "sim_estimateTransactionFees"; Parameters: [requestParams: any]; ReturnType: unknown},
+  {Method: "sim_cancelTransaction"; Parameters: [hash: TransactionHash, signature?: string, adminKey?: string]; ReturnType: unknown},
+  {Method: "sim_getFeeConfig"; Parameters: []; ReturnType: unknown},
+];
+
+/** The GenLayer-specific JSON-RPC calls, as `{method, params}` request objects. */
+export type GenLayerMethod = GenLayerRpcSchema[number] extends infer S
+  ? S extends {Method: infer M; Parameters: infer P}
+    ? {method: M; params: P}
+    : never
+  : never;
+
+/** Every RPC method the client can send: viem's public and wallet ones plus GenLayer's. */
+export type GenLayerClientRpcSchema = [...PublicRpcSchema, ...WalletRpcSchema, ...GenLayerRpcSchema];
 
 /*
   Take all the properties from Client<Transport, TGenLayerChain>
@@ -57,19 +73,15 @@ export type GenLayerMethod =
   Keep transport as it's needed for viem contract interactions (e.g., staking).
 */
 export type GenLayerClient<TGenLayerChain extends GenLayerChain> = Omit<
-  Client<Transport, TGenLayerChain>,
-  "getTransaction" | "readContract"
+  Client<Transport, TGenLayerChain, Account | undefined, GenLayerClientRpcSchema>,
+  "getTransaction" | "readContract" | "request"
 > &
   Omit<WalletActions<TGenLayerChain>, "deployContract" | "writeContract"> &
   Omit<
     PublicActions<Transport, TGenLayerChain>,
     "readContract" | "getTransaction" | "waitForTransactionReceipt"
   > & {
-    request: Client<Transport, TGenLayerChain>["request"] & {
-      <TMethod extends GenLayerMethod>(
-        args: Extract<GenLayerMethod, {method: TMethod["method"]}>,
-      ): Promise<unknown>;
-    };
+    request: Client<Transport, TGenLayerChain, Account | undefined, GenLayerClientRpcSchema>["request"];
     readContract: <RawReturn extends boolean | undefined>(args: {
       account?: Account;
       address: Address;

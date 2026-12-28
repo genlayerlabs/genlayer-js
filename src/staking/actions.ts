@@ -40,6 +40,13 @@ import {
 } from "@/types/staking";
 import type {OperatorRegistrationContext} from "@/types/vesting";
 
+
+/** The members of the client that this module actually uses. */
+type StakingActionsClient = Pick<
+  GenLayerClient<GenLayerChain>,
+  "account" | "chain" | "request"
+>;
+
 type ReadOnlyStakingContract = GetContractReturnType<typeof STAKING_ABI, PublicClient, ViemAddress>;
 type WalletClientWithAccount = Client<Transport, Chain, Account>;
 
@@ -104,7 +111,7 @@ function extractRevertReason(err: unknown): string {
 }
 
 export const stakingActions = (
-  client: GenLayerClient<GenLayerChain>,
+  client: StakingActionsClient,
   publicClient: PublicClient,
 ) => {
   const executeWrite = async (options: {
