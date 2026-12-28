@@ -132,6 +132,15 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
 };
 
 /**
+ * The action modules take the complete GenLayerClient, but they are the ones that build it:
+ * each stage is a partial client that only becomes a full GenLayerClient once every module is
+ * merged. The actions only use the client lazily (inside their methods), so this is the single
+ * place where a stage is treated as the final type.
+ */
+const asGenLayerClient = (client: object): GenLayerClient<GenLayerChain> =>
+  client as unknown as GenLayerClient<GenLayerChain>;
+
+/**
  * Creates a GenLayer client instance for interacting with the network.
  *
  * @param config - Client configuration options
@@ -144,12 +153,12 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
 export const createClient = (config: ClientConfig = {chain: localnet}): GenLayerClient<GenLayerChain> => {
   const baseChain = config.chain || localnet;
   // Copy instead of mutating: exported chain presets are shared by every client.
-  const chainConfig = config.endpoint
+  const chainConfig = (config.endpoint
     ? {...baseChain, rpcUrls: {...baseChain.rpcUrls, default: {...baseChain.rpcUrls.default, http: [config.endpoint]}}}
-    : baseChain;
+    : baseChain) as GenLayerChain;
 
-  const customTransport = custom(getCustomTransportConfig(config, chainConfig as GenLayerChain), {retryCount: 0, retryDelay: 0});
-  const publicClient = createPublicClient(chainConfig as GenLayerChain, customTransport).extend(
+  const customTransport = custom(getCustomTransportConfig(config, chainConfig), {retryCount: 0, retryDelay: 0});
+  const publicClient = createPublicClient(chainConfig, customTransport).extend(
     publicActions,
   );
 
@@ -162,30 +171,30 @@ export const createClient = (config: ClientConfig = {chain: localnet}): GenLayer
   const clientWithBasicActions = baseClient
     .extend(publicActions)
     .extend(walletActions)
-    .extend(client => accountActions(client as unknown as GenLayerClient<GenLayerChain>, publicClient));
+    .extend(client => accountActions(asGenLayerClient(client), publicClient));
 
-  const clientWithTransactionActions = {
+  const clientWithTransactionActions = asGenLayerClient({
     ...clientWithBasicActions,
-    ...transactionActions(clientWithBasicActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-    ...chainActions(clientWithBasicActions as unknown as GenLayerClient<GenLayerChain>),
-    ...genlayerWalletActions(clientWithBasicActions as unknown as GenLayerClient<GenLayerChain>),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...transactionActions(asGenLayerClient(clientWithBasicActions), publicClient),
+    ...chainActions(asGenLayerClient(clientWithBasicActions)),
+    ...genlayerWalletActions(asGenLayerClient(clientWithBasicActions)),
+  });
 
-  const clientWithAllActions = {
+  const clientWithAllActions = asGenLayerClient({
     ...clientWithTransactionActions,
-    ...contractActions(clientWithTransactionActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...contractActions(clientWithTransactionActions, publicClient),
+  });
 
-  const clientWithReceiptActions = {
+  const clientWithReceiptActions = asGenLayerClient({
     ...clientWithAllActions,
-    ...receiptActions(clientWithAllActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...receiptActions(clientWithAllActions, publicClient),
+  });
 
-  const finalClient = {
+  const finalClient = asGenLayerClient({
     ...clientWithReceiptActions,
-    ...stakingActions(clientWithReceiptActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-    ...vestingActions(clientWithReceiptActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...stakingActions(clientWithReceiptActions, publicClient),
+    ...vestingActions(clientWithReceiptActions, publicClient),
+  });
 
   return finalClient;
 };
