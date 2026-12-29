@@ -1,6 +1,7 @@
 import {
   Account,
   createClient as createViemClient,
+  rpcSchema,
   createPublicClient as createPublicViemClient,
   publicActions,
   custom,
@@ -16,7 +17,7 @@ import {receiptActions, transactionActions} from "../transactions/actions";
 import {walletActions as genlayerWalletActions} from "../wallet/actions";
 import {stakingActions} from "../staking/actions";
 import {vestingActions} from "../vesting/actions";
-import {GenLayerClient, GenLayerChain} from "@/types";
+import {GenLayerClient, GenLayerChain, GenLayerClientRpcSchema} from "@/types";
 import {chainActions} from "@/chains/actions";
 import {localnet} from "@/chains";
 
@@ -144,48 +145,49 @@ const getCustomTransportConfig = (config: ClientConfig, chainConfig: GenLayerCha
 export const createClient = (config: ClientConfig = {chain: localnet}): GenLayerClient<GenLayerChain> => {
   const baseChain = config.chain || localnet;
   // Copy instead of mutating: exported chain presets are shared by every client.
-  const chainConfig = config.endpoint
+  const chainConfig = (config.endpoint
     ? {...baseChain, rpcUrls: {...baseChain.rpcUrls, default: {...baseChain.rpcUrls.default, http: [config.endpoint]}}}
-    : baseChain;
+    : baseChain) as GenLayerChain;
 
-  const customTransport = custom(getCustomTransportConfig(config, chainConfig as GenLayerChain), {retryCount: 0, retryDelay: 0});
-  const publicClient = createPublicClient(chainConfig as GenLayerChain, customTransport).extend(
+  const customTransport = custom(getCustomTransportConfig(config, chainConfig), {retryCount: 0, retryDelay: 0});
+  const publicClient = createPublicClient(chainConfig, customTransport).extend(
     publicActions,
   );
 
   const baseClient = createViemClient({
     chain: chainConfig,
     transport: customTransport,
+    rpcSchema: rpcSchema<GenLayerClientRpcSchema>(),
     ...(config.account ? {account: config.account} : {}),
   });
 
   const clientWithBasicActions = baseClient
     .extend(publicActions)
     .extend(walletActions)
-    .extend(client => accountActions(client as unknown as GenLayerClient<GenLayerChain>, publicClient));
+    .extend(client => accountActions(client, publicClient));
 
   const clientWithTransactionActions = {
     ...clientWithBasicActions,
-    ...transactionActions(clientWithBasicActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-    ...chainActions(clientWithBasicActions as unknown as GenLayerClient<GenLayerChain>),
-    ...genlayerWalletActions(clientWithBasicActions as unknown as GenLayerClient<GenLayerChain>),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...transactionActions(clientWithBasicActions, publicClient),
+    ...chainActions(),
+    ...genlayerWalletActions(clientWithBasicActions),
+  };
 
   const clientWithAllActions = {
     ...clientWithTransactionActions,
-    ...contractActions(clientWithTransactionActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...contractActions(clientWithTransactionActions, publicClient),
+  };
 
   const clientWithReceiptActions = {
     ...clientWithAllActions,
-    ...receiptActions(clientWithAllActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...receiptActions(clientWithAllActions, publicClient),
+  };
 
   const finalClient = {
     ...clientWithReceiptActions,
-    ...stakingActions(clientWithReceiptActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-    ...vestingActions(clientWithReceiptActions as unknown as GenLayerClient<GenLayerChain>, publicClient),
-  } as unknown as GenLayerClient<GenLayerChain>;
+    ...stakingActions(clientWithReceiptActions, publicClient),
+    ...vestingActions(clientWithReceiptActions, publicClient),
+  };
 
   return finalClient;
 };

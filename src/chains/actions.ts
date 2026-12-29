@@ -1,6 +1,5 @@
-import {GenLayerClient, GenLayerChain} from "@/types";
-
-export function chainActions(_client: GenLayerClient<GenLayerChain>) {
+// Takes no client members; the parameter is kept so every action factory has the same call shape.
+export function chainActions(_client?: unknown) {
   return {
     /**
      * @deprecated This method is deprecated and will be removed in a future release.

@@ -17,7 +17,7 @@ const networks = {
 };
 
 export const connect = async (
-  client: GenLayerClient<GenLayerChain>,
+  client: Pick<GenLayerClient<GenLayerChain>, "chain">,
   network: Network = "studionet",
   snapSource: SnapSource = "npm",
 ): Promise<void> => {

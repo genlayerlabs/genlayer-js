@@ -20,7 +20,7 @@ import {
 import {transactionsConfig} from "../config/transactions";
 import {sleep} from "../utils/async";
 import {GenLayerChain} from "@/types";
-import {Abi, PublicClient, Address, keccak256, concat, stringToBytes, toBytes, zeroAddress, parseAbiItem} from "viem";
+import {Abi, PublicActions, PublicClient, Transport, Address, keccak256, concat, stringToBytes, toBytes, zeroAddress, parseAbiItem} from "viem";
 import {decodeLocalnetTransaction, decodeTransaction, simplifyTransactionReceipt} from "./decoders";
 import {isMethodNotFoundError, readStudioLifecycleFallback} from "./lifecycleFallback";
 import {
@@ -30,6 +30,17 @@ import {
   ROUNDS_STORAGE_TRAIN_READ_ABI,
   TRANSACTION_MANAGER_TRAIN_READ_ABI,
 } from "../abi/consensusTrain";
+
+
+/** The members of the client that this module actually uses. */
+type TransactionActionsClient = Pick<GenLayerClient<GenLayerChain>, "account" | "chain" | "request"> &
+  Pick<PublicActions<Transport, GenLayerChain>, "getTransaction">;
+
+/** receiptActions runs after transactionActions, so it sees the SDK's getTransaction. */
+type ReceiptActionsClient = Pick<
+  GenLayerClient<GenLayerChain>,
+  "account" | "chain" | "request" | "getTransaction"
+>;
 
 const TRANSACTION_PAGE_SIZE = 64n;
 
@@ -244,7 +255,7 @@ export const isSuccessful = (transaction: GenLayerTransaction): boolean => {
   );
 };
 
-export const receiptActions = (client: GenLayerClient<GenLayerChain>, publicClient: PublicClient) => ({
+export const receiptActions = (client: ReceiptActionsClient, publicClient: PublicClient) => ({
   /** Polls until a transaction reaches the specified status. Returns the transaction receipt. */
   waitForTransactionReceipt: async ({
     hash,
@@ -334,7 +345,7 @@ export const receiptActions = (client: GenLayerClient<GenLayerChain>, publicClie
   }),
 });
 
-export const transactionActions = (client: GenLayerClient<GenLayerChain>, publicClient: PublicClient) => ({
+export const transactionActions = (client: TransactionActionsClient, publicClient: PublicClient) => ({
   advanced: {
     /**
      * `advanced.getTransactionLifecycle` exposes stored/projected status,
